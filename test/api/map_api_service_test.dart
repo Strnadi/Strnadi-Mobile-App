@@ -19,6 +19,17 @@ class _Recordings extends RecordingsController {
   );
 
   @override
+  Future<Response<dynamic>> fetchRecordingById(
+    int backendRecordingId, {
+    bool includeParts = true,
+    String? accessToken,
+    String? host,
+  }) async {
+    expect(includeParts, isTrue);
+    return response();
+  }
+
+  @override
   Future<Response<dynamic>> fetchMapClusters(
     MapClustersRequest request, {
     String? host,
@@ -60,6 +71,35 @@ const _request = MapClustersRequest(
 );
 
 void main() {
+  test(
+    'map detail carries original part IDs and timestamps for the spectrogram',
+    () async {
+      final recordings = _Recordings()
+        ..payload = {
+          'id': 9,
+          'createdAt': '2026-01-01T09:00:00Z',
+          'estimatedBirdsCount': 1,
+          'byApp': true,
+          'parts': [
+            {
+              'id': 77,
+              'recordingId': 9,
+              'startDate': '2026-01-01T09:01:00Z',
+              'endDate': '2026-01-01T09:01:10Z',
+            },
+          ],
+        };
+      final detail = await MapApiService(
+        recordings: recordings,
+      ).fetchRecording(9, host: 'test.example');
+      expect(detail.parts.single.id, 77);
+      expect(
+        detail.parts.single.end!.difference(detail.parts.single.start!),
+        const Duration(seconds: 10),
+      );
+    },
+  );
+
   test('viewport JSON is decoded and validated at the API boundary', () async {
     final recordings = _Recordings()..payload = responseJson();
     final api = MapApiService(recordings: recordings);

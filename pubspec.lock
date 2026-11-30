@@ -133,10 +133,10 @@ packages:
     dependency: transitive
     description:
       name: code_assets
-      sha256: "828110d598123b5ea96c00c9f3c72105bf79f8ee36c20a39b26209ade421ec57"
+      sha256: bf394f466ba9205f1812a0433b392d6af280f155f56651eda7c18cc32ed493b8
       url: "https://pub.dev"
     source: hosted
-    version: "2.1.0"
+    version: "1.2.1"
   collection:
     dependency: transitive
     description:
@@ -936,6 +936,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.1.0"
+  listen:
+    dependency: transitive
+    description:
+      name: listen
+      sha256: "47501a08016a43fcad79252439d723f50f14f88fa7bfd8a177e0a417e5c9e1f2"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.1"
   logger:
     dependency: "direct main"
     description:
@@ -1012,10 +1020,34 @@ packages:
     dependency: transitive
     description:
       name: objective_c
-      sha256: ad56fd53a78ff6b1472fa59ff2a4e8b8ccabafc586fc263a1dfad0b99b5553e3
+      sha256: b7fb95a6d9a4f009edd63dc5ac69f07420b23a16161c6dd8660290b59c602e8e
       url: "https://pub.dev"
     source: hosted
-    version: "9.6.0"
+    version: "9.5.0"
+  onnxruntime_binaries:
+    dependency: "direct main"
+    description:
+      name: onnxruntime_binaries
+      sha256: "0b7c06cbda4422678bd3759b00ab4a85d6acfb03e5026d05ad6ebef76d55bc0c"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.29.0+1"
+  onnxruntime_core:
+    dependency: "direct main"
+    description:
+      name: onnxruntime_core
+      sha256: "3a81522eeed3922def968a233fa5d0dce82cd0a407c145d973367b78f5e7ff34"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.0+onnxruntime-1.29.0"
+  onnxruntime_hook:
+    dependency: transitive
+    description:
+      name: onnxruntime_hook
+      sha256: "69410f0b11d343e8e29940678f48a279818df0951c2d7fd182d47b57c5c22c93"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.0+1"
   package_config:
     dependency: transitive
     description:
@@ -1513,10 +1545,10 @@ packages:
     dependency: transitive
     description:
       name: test_api
-      sha256: "2a122cbe059f8b610d3a5415f42e255b6c17b1f21eee1d960f31080237fb4f11"
+      sha256: "0a10344e901e5b2e63819567951cb6a06673ed6b84f40462188ff5a0c41f371f"
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.12"
+    version: "0.7.14"
   timezone:
     dependency: transitive
     description:
@@ -1617,10 +1649,10 @@ packages:
     dependency: transitive
     description:
       name: vector_math
-      sha256: f36f9f3be64c6198714492bb455c11056e33e2f85d9a0b676a48301e44fdcf47
+      sha256: fa49e1674cb84acb900141714e6c6e1f9ae099827c24d141430ff6819db4e1bc
       url: "https://pub.dev"
     source: hosted
-    version: "2.4.2"
+    version: "2.4.4"
   version:
     dependency: "direct main"
     description:
@@ -1774,5 +1806,5 @@ packages:
     source: hosted
     version: "3.1.4"
 sdks:
-  dart: ">=3.12.0 <4.0.0"
+  dart: ">=3.13.0-0 <4.0.0"
   flutter: ">=3.44.0"

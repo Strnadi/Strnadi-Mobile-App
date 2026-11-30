@@ -17,6 +17,24 @@ class RecordingDialectResolver {
   final Iterable<DialectTimeSegment> parts;
   final double? totalSeconds;
 
+  static ({DateTime start, DateTime end})? firstRepresentative(
+    List<Map<String, dynamic>> filteredParts,
+  ) {
+    ({DateTime start, DateTime end})? first;
+    for (final row in filteredParts) {
+      if (!_parseBool(row['representantFlag'])) continue;
+      final start = DateTime.tryParse(row['startDate']?.toString() ?? '');
+      final end = DateTime.tryParse(row['endDate']?.toString() ?? '');
+      if (start != null &&
+          end != null &&
+          end.isAfter(start) &&
+          (first == null || start.isBefore(first.start))) {
+        first = (start: start, end: end);
+      }
+    }
+    return first;
+  }
+
   List<RecordingDialectEntry> resolve(
     List<Map<String, dynamic>> filteredParts,
   ) {
@@ -232,7 +250,7 @@ class RecordingDialectResolver {
     return trimmed.isEmpty ? null : trimmed;
   }
 
-  bool _parseBool(dynamic value) {
+  static bool _parseBool(dynamic value) {
     if (value is bool) return value;
     if (value is num) return value != 0;
     if (value is String) {

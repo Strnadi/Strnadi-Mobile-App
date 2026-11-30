@@ -17,6 +17,7 @@
  * recListItem.dart
  */
 
+import 'package:strnadi/song_analysis/server_song_review.dart';
 import 'dart:async';
 
 import 'package:strnadi/database/Models/recording.dart';
@@ -40,6 +41,7 @@ import 'package:strnadi/localRecordings/recording_send_coordinator.dart';
 import 'package:strnadi/localRecordings/upload_integration_helpers.dart';
 import 'package:strnadi/locationService.dart';
 import '../navigation/scaffold_with_bottom_bar.dart';
+import 'package:strnadi/song_analysis/song_review.dart';
 import 'editRecording.dart';
 import '../config/config.dart';
 import 'package:strnadi/widgets/loader.dart';
@@ -1419,6 +1421,32 @@ class _RecordingItemState extends State<RecordingItem> {
                         ),
                       ),
                       const SizedBox(height: 10),
+                      for (final (index, part) in parts.indexed)
+                        if (part.recordingId == _recording.id)
+                          if (part.BEId case final int partId when partId > 0)
+                            ServerSongReview(
+                              key: ValueKey(('analysis', partId)),
+                              partId: partId,
+                              partNumber: index + 1,
+                              environment: _recording.env,
+                            )
+                          else if (_recording.BEId != null &&
+                              !part.sent &&
+                              part.path?.isNotEmpty == true)
+                            SongReview(
+                              key: ValueKey(('local', part.id, part.path)),
+                              path: part.path!,
+                              automatic: false,
+                            ),
+                      if (parts.every((part) => (part.BEId ?? 0) <= 0) &&
+                          _recording.BEId == null &&
+                          _recording.path?.isNotEmpty == true &&
+                          _recording.downloaded)
+                        SongReview(
+                          key: ValueKey(_recording.path),
+                          path: _recording.path!,
+                          automatic: false,
+                        ),
                       if (_dialectDetailsLoading || _dialectDetails.isNotEmpty)
                         _buildDialectDetailsSection(),
                       const SizedBox(height: 10),

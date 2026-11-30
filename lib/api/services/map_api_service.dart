@@ -10,6 +10,7 @@ import 'package:strnadi/database/Models/userData.dart';
 import 'package:strnadi/dialects/dialect_definition.dart';
 import 'package:strnadi/dialects/dialect_keyword_translator.dart';
 import 'package:strnadi/logging/log_failure.dart';
+import 'package:strnadi/map/data/recording_parser.dart' show Part;
 
 class ClusterSnapshotExpired implements Exception {}
 
@@ -24,7 +25,8 @@ class MapApiException implements Exception, DiagnosticException {
 }
 
 class MapRecordingDetail {
-  const MapRecordingDetail(this.recording, this.user);
+  const MapRecordingDetail(this.recording, this.user, [this.parts = const []]);
+  final List<Part> parts;
   final Recording recording;
   final UserData? user;
 }
@@ -123,7 +125,13 @@ class MapApiService implements MapDataSource {
         logFailure: apiFailureForResponse(response),
       );
     }
-    final recording = Recording.fromBEJson(_object(response.data), null);
+    final body = _object(response.data);
+    final recording = Recording.fromBEJson(body, null);
+    final parts = (body['parts'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(Part.fromJson)
+        .where((p) => p.id > 0)
+        .toList();
     UserData? user;
     if (recording.userId != null) {
       try {
@@ -135,7 +143,7 @@ class MapApiService implements MapDataSource {
         // An unavailable author profile must not prevent opening a recording.
       }
     }
-    return MapRecordingDetail(recording, user);
+    return MapRecordingDetail(recording, user, parts);
   }
 
   @override
