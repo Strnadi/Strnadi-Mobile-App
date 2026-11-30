@@ -39,6 +39,7 @@ import '../auth/authorizator.dart';
 import '../config/config.dart';
 import 'package:strnadi/database/databaseNew.dart';
 import 'package:strnadi/database/draft_persistence_reconciliation.dart';
+import 'package:strnadi/song_analysis/song_review.dart';
 import 'addDialect.dart';
 import 'recording_draft_handoff.dart';
 import 'recording_form_rendering.dart';
@@ -900,6 +901,11 @@ class _RecordingFormState extends State<RecordingForm> {
                               : null,
                         ),
                       ],
+                    ),
+
+                    SongReview(
+                      key: ValueKey(widget.filepath),
+                      path: widget.filepath,
                     ),
 
                     // Add dialect button

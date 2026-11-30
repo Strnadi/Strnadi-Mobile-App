@@ -83,6 +83,8 @@ dependencies:
   dio: ^5.9.0
   crypto: ^3.0.7
   flutter_web_auth_2: ^5.1.0
+  onnxruntime_core: ^0.1.0+onnxruntime-1.29.0
+  onnxruntime_binaries: ^1.29.0+1
 
 
 
@@ -107,6 +109,7 @@ dev_dependencies:
 flutter:
   assets:
     - assets/images/
+    - assets/models/
     - assets/images/default.jpg
     - assets/databaseScheme.sql
     - assets/config.json

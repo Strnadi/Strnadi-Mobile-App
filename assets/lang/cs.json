@@ -1,4 +1,41 @@
 {
+  "songBenchmark": {
+    "title": "Strnadi · Test rychlosti",
+    "input": "Stejný syntetický zpěv ve třech délkách. WAV 48 kHz, 3 měření každé délky.",
+    "running": "Probíhá test",
+    "ready": "Připraveno k měření",
+    "done": "Test dokončen",
+    "failed": "Test selhal",
+    "duration": "Nahrávka",
+    "median": "Medián",
+    "max": "Nejdéle",
+    "songs": "Zpěvy",
+    "first": "První běh",
+    "screenshot": "Pořiď snímek této obrazovky s výsledky.",
+    "start": "Spustit test",
+    "again": "Zopakovat test",
+    "browse": "Prohlédnout rozpoznané zpěvy"
+  },
+  "songAnalysis": {
+    "title": "Rozpoznané zpěvy",
+    "running": "Hledám zpěvy v nahrávce…",
+    "empty": "Model v nahrávce nezachytil zpěv strnada.",
+    "error": "Rozpoznání se nezdařilo.",
+    "retry": "Zkusit znovu",
+    "start": "Vyhledat zpěvy",
+    "unfinished": "Nedokončený zpěv",
+    "unknown": "Neurčený dialekt",
+    "song": "Zpěv",
+    "previous": "Předchozí zpěv",
+    "next": "Další zpěv",
+    "spectrum": "Spektrogram zpěvu",
+    "noElements": "Model nerozlišil jednotlivé slabiky.",
+    "element": "Slabika",
+    "from": "Od",
+    "to": "Do",
+    "score": "Jistota",
+    "phrase": "Fráze"
+  },
   "auth": {
     "administration": {
       "continue": "Přihlásit se přes Administration",

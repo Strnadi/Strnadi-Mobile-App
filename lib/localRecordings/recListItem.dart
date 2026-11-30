@@ -40,6 +40,7 @@ import 'package:strnadi/localRecordings/recording_send_coordinator.dart';
 import 'package:strnadi/localRecordings/upload_integration_helpers.dart';
 import 'package:strnadi/locationService.dart';
 import '../navigation/scaffold_with_bottom_bar.dart';
+import 'package:strnadi/song_analysis/song_review.dart';
 import 'editRecording.dart';
 import '../config/config.dart';
 import 'package:strnadi/widgets/loader.dart';
@@ -1419,6 +1420,13 @@ class _RecordingItemState extends State<RecordingItem> {
                         ),
                       ),
                       const SizedBox(height: 10),
+                      if (_recording.path?.isNotEmpty == true &&
+                          _recording.downloaded)
+                        SongReview(
+                          key: ValueKey(_recording.path),
+                          path: _recording.path!,
+                          automatic: false,
+                        ),
                       if (_dialectDetailsLoading || _dialectDetails.isNotEmpty)
                         _buildDialectDetailsSection(),
                       const SizedBox(height: 10),
