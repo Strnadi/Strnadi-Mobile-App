@@ -35,6 +35,21 @@ Map<String, Float32List> _infer(
   }
 }
 
+const songCpuOptions = SessionOptions(
+  intraOpNumThreads: 2,
+  interOpNumThreads: 1,
+  config: {'session.intra_op.allow_spinning': '0'},
+);
+
+class SongAnalysisTimings {
+  int scanWindows = 0;
+  int keptWindows = 0;
+  final setup = Stopwatch();
+  final spectrum = Stopwatch();
+  final detector = Stopwatch();
+  final classifier = Stopwatch();
+}
+
 /// The detector and classifier use different frame centers. Within a block,
 /// overlapping windows of each model share their interior FFTs.
 Future<List<DetectedSong>> analyzeSongs(
@@ -42,6 +57,8 @@ Future<List<DetectedSong>> analyzeSongs(
   Uint8List detectorBytes,
   Uint8List classifierBytes, {
   bool Function()? cancelled,
+  SessionOptions options = songCpuOptions,
+  SongAnalysisTimings? timings,
 }) async {
   final source = await SongAudio.open(path);
   final duration = source.length / modelRate;
@@ -49,15 +66,12 @@ Future<List<DetectedSong>> analyzeSongs(
   final spectrum = SongSpectrum();
   final decoder = SongDecoder(count, duration);
   final keep = Uint8List(count);
-  const options = SessionOptions(
-    intraOpNumThreads: 2,
-    interOpNumThreads: 1,
-    config: {'session.intra_op.allow_spinning': '0'},
-  );
+  timings?.setup.start();
   final detector = Session.fromBytes(detectorBytes, options: options);
   try {
     final classifier = Session.fromBytes(classifierBytes, options: options);
     try {
+      timings?.setup.stop();
       for (final gating in [true, false]) {
         const blockSize = 12;
         for (int block = 0; block < count; block += blockSize) {
@@ -71,28 +85,38 @@ Future<List<DetectedSong>> analyzeSongs(
           final cache = <int, Float32List>{};
           for (int w = block; w < end; w++) {
             if (!gating && keep[w] == 0) continue;
+            timings?.spectrum.start();
             final power = spectrum.window(
               samples,
               (w - block) * scanStep,
               gating ? 640 : 320,
               cache,
             );
+            timings?.spectrum.stop();
             if (gating) {
+              timings?.detector.start();
               final p = _infer(detector, power, ['probs'])['probs']!;
+              timings?.detector.stop();
               if (1 - p[4] >= .5) {
                 keep.fillRange(math.max(0, w - 1), math.min(count, w + 2), 1);
               }
             } else {
+              timings?.classifier.start();
               final out = _infer(classifier, power, [
                 'probs',
                 'att',
                 'elements',
               ]);
+              timings?.classifier.stop();
               decoder.vote(w, out['probs']!, out['att']!);
               decoder.addTags(w * .4, out['elements']!);
             }
           }
         }
+      }
+      if (timings != null) {
+        timings.scanWindows = count;
+        timings.keptWindows = keep.where((v) => v == 1).length;
       }
       final votes = decoder.detections();
       if (votes.isEmpty || cancelled?.call() == true) return [];
@@ -100,11 +124,15 @@ Future<List<DetectedSong>> analyzeSongs(
       if (keep.last == 1 &&
           lastStart - (count - 1) * scanStep > modelRate * .04) {
         final samples = await source.read(lastStart, windowSamples);
+        timings?.spectrum.start();
         final power = spectrum.window(samples, 0, 320, {});
+        timings?.spectrum.stop();
+        timings?.classifier.start();
         decoder.addTags(
           lastStart / modelRate,
           _infer(classifier, power, ['elements'])['elements']!,
         );
+        timings?.classifier.stop();
       }
       final groups = decoder.elementGroups();
       final songs = <DetectedSong>[];

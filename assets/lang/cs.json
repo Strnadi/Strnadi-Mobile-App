@@ -1,5 +1,14 @@
 {
   "songBenchmark": {
+    "coreMlPlacement": "Core ML může v obou režimech část operací přidělit CPU.",
+    "windows": "60 s · okna ponechaná minidetektorem",
+    "gpu32": "GPU vyžaduje 64bitový Android",
+    "noKernels": "Profil ukázal pouze CPU",
+    "different": "Odlišné detekce",
+    "match": "Shoda s CPU",
+    "details": "Podrobnosti měření",
+    "kernels": "Operace detektoru / klasifikátoru na tomto backendu",
+    "stages": "60 s · načtení modelů / spektrogram / detektor / klasifikátor / ostatní",
     "title": "Strnadi · Test rychlosti",
     "input": "Stejný syntetický zpěv ve třech délkách. WAV 48 kHz, 3 měření každé délky.",
     "running": "Probíhá test",
@@ -17,6 +26,15 @@
     "browse": "Prohlédnout rozpoznané zpěvy"
   },
   "songAnalysis": {
+    "representativeSpectrum": "Spektrogram prvního reprezentativního zpěvu",
+    "retrySpectrum": "Znovu načíst spektrogram",
+    "elementsUnavailable": "Časy jednotlivých slabik nejsou k dispozici.",
+    "sequence": "Posloupnost slabik",
+    "representative": "Reprezentativní zpěv",
+    "serverError": "Detail analýzy se nepodařilo načíst.",
+    "serverEmpty": "Server tuto část analyzoval a nenašel v ní žádný zpěv.",
+    "serverUnavailable": "Detail analýzy této části není k dispozici.",
+    "serverPart": "Serverová analýza · část",
     "title": "Rozpoznané zpěvy",
     "running": "Hledám zpěvy v nahrávce…",
     "empty": "Model v nahrávce nezachytil zpěv strnada.",

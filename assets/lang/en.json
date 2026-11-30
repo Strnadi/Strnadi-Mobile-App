@@ -1,5 +1,14 @@
 {
   "songBenchmark": {
+    "coreMlPlacement": "Core ML can assign operations to the CPU in either mode.",
+    "windows": "60 s · windows kept by the detector",
+    "gpu32": "GPU requires 64-bit Android",
+    "noKernels": "Only CPU kernels in profile",
+    "different": "Detections differ",
+    "match": "Matches CPU",
+    "details": "Measurement details",
+    "kernels": "Detector / classifier kernels on this backend",
+    "stages": "60 s · model setup / spectrum / detector / classifier / other",
     "title": "Strnadi · Speed test",
     "input": "The same synthetic song at three lengths. 48 kHz WAV, three runs per length.",
     "running": "Testing",
@@ -17,6 +26,15 @@
     "browse": "Browse detected songs"
   },
   "songAnalysis": {
+    "representativeSpectrum": "First representative song spectrogram",
+    "retrySpectrum": "Retry loading the spectrogram",
+    "elementsUnavailable": "Individual syllable times are unavailable.",
+    "sequence": "Syllable sequence",
+    "representative": "Representative song",
+    "serverError": "Could not load analysis details.",
+    "serverEmpty": "The server analyzed this part and found no songs.",
+    "serverUnavailable": "Analysis details are unavailable for this part.",
+    "serverPart": "Server analysis · part",
     "title": "Detected songs",
     "running": "Finding songs in the recording…",
     "empty": "The model found no yellowhammer song in this recording.",

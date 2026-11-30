@@ -69,11 +69,14 @@ class RecordingDetailController extends ChangeNotifier {
   double downloadProgress = 0;
   bool dialectsLoading = false;
   String? dialectsError;
+  ({DateTime start, DateTime end})? representativeInterval;
   RecordingDetailScope? _scope;
   CancelToken? _downloadCancelToken;
   int _generation = 0;
   bool _disposed = false;
   bool _scopeInvalidated = false;
+
+  bool get scopeInvalidated => _scopeInvalidated;
 
   String get title {
     final name = recording.name?.trim();
@@ -192,6 +195,7 @@ class RecordingDetailController extends ChangeNotifier {
   }
 
   Future<void> _loadDialects(int generation) async {
+    representativeInterval = null;
     final backendId = recording.BEId;
     if (backendId == null) {
       dialectEntries = const [];
@@ -209,6 +213,9 @@ class RecordingDetailController extends ChangeNotifier {
         _scope!.host,
       );
       if (!await _current(generation)) return;
+      representativeInterval = RecordingDialectResolver.firstRepresentative(
+        payload,
+      );
       final entries = RecordingDialectResolver(
         recordingCreatedAt: recording.createdAt,
         totalSeconds: recording.totalSeconds,
@@ -351,6 +358,7 @@ class RecordingDetailController extends ChangeNotifier {
     isDownloading = false;
     dialectsLoading = false;
     parts = const [];
+    representativeInterval = null;
     dialectEntries = const [];
     _downloadCancelToken?.cancel('Recording session changed.');
     unawaited(_audio.pause());

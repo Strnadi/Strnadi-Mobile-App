@@ -21,7 +21,16 @@ class SongElement {
   final double start, end, confidence;
 }
 
-class DetectedSong {
+abstract interface class ReviewedSong {
+  String? get label;
+  double get start;
+  double get end;
+  double? get confidence;
+  List<SongElement>? get elements;
+  Uint8List? get spectrum;
+}
+
+class DetectedSong implements ReviewedSong {
   const DetectedSong(
     this.label,
     this.start,
@@ -30,9 +39,13 @@ class DetectedSong {
     this.elements,
     this.spectrum,
   );
+  @override
   final String label;
+  @override
   final double start, end, confidence;
+  @override
   final List<SongElement> elements;
+  @override
   final Uint8List spectrum;
 }
 

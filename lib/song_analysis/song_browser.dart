@@ -12,8 +12,14 @@ String _time(double seconds) {
 }
 
 class SongBrowser extends StatefulWidget {
-  const SongBrowser({super.key, required this.songs, required this.translate});
-  final List<DetectedSong> songs;
+  const SongBrowser({
+    super.key,
+    required this.songs,
+    required this.translate,
+    this.segmentDetails,
+  });
+  final List<ReviewedSong> songs;
+  final Widget Function(int index)? segmentDetails;
   final String Function(String) translate;
   @override
   State<SongBrowser> createState() => _SongBrowserState();
@@ -30,10 +36,13 @@ class _SongBrowserState extends State<SongBrowser> {
   Widget build(BuildContext context) {
     final t = widget.translate;
     final song = widget.songs[_index];
+    final elements = song.elements ?? const <SongElement>[];
+    final pixels = song.spectrum;
+    final confidence = song.confidence;
     final label = switch (song.label) {
       'Unfinished' => t('songAnalysis.unfinished'),
-      'Unknown' => t('songAnalysis.unknown'),
-      _ => song.label,
+      'Unknown' || null => t('songAnalysis.unknown'),
+      final value => value,
     };
     final theme = Theme.of(context);
     return Column(
@@ -51,7 +60,9 @@ class _SongBrowserState extends State<SongBrowser> {
                     style: theme.textTheme.labelMedium,
                   ),
                   Text(
-                    '$label · ${(song.confidence * 100).round()} %',
+                    confidence == null
+                        ? label
+                        : '$label · ${(confidence * 100).round()} %',
                     style: theme.textTheme.titleLarge,
                   ),
                 ],
@@ -72,28 +83,33 @@ class _SongBrowserState extends State<SongBrowser> {
           ],
         ),
         const SizedBox(height: 8),
-        Semantics(
-          label: '${t('songAnalysis.spectrum')}, 1.5–11 kHz',
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: RepaintBoundary(
-              child: CustomPaint(
-                size: const Size(double.infinity, 128),
-                painter: _SpectrumPainter(song, _element),
+        if (widget.segmentDetails != null) widget.segmentDetails!(_index),
+        if (pixels != null)
+          Semantics(
+            label: '${t('songAnalysis.spectrum')}, 1.5–11 kHz',
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  size: const Size(double.infinity, 128),
+                  painter: _SpectrumPainter(song, _element),
+                ),
               ),
             ),
           ),
-        ),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(_time(song.start), style: theme.textTheme.labelSmall),
-            Text('1.5–11 kHz', style: theme.textTheme.labelSmall),
+            if (pixels != null)
+              Text('1.5–11 kHz', style: theme.textTheme.labelSmall),
             Text(_time(song.end), style: theme.textTheme.labelSmall),
           ],
         ),
         const SizedBox(height: 12),
-        if (song.elements.isEmpty)
+        if (song.elements == null)
+          Text(t('songAnalysis.elementsUnavailable'))
+        else if (elements.isEmpty)
           Text(t('songAnalysis.noElements'))
         else
           Table(
@@ -117,7 +133,7 @@ class _SongBrowserState extends State<SongBrowser> {
                     ),
                 ],
               ),
-              for (int i = 0; i < song.elements.length; i++)
+              for (int i = 0; i < elements.length; i++)
                 TableRow(
                   decoration: BoxDecoration(
                     color: _element == i
@@ -129,12 +145,12 @@ class _SongBrowserState extends State<SongBrowser> {
                   ),
                   children: [
                     for (final value in [
-                      song.elements[i].name == 'phrase'
+                      elements[i].name == 'phrase'
                           ? t('songAnalysis.phrase')
-                          : song.elements[i].name,
-                      _time(song.elements[i].start),
-                      _time(song.elements[i].end),
-                      '${(song.elements[i].confidence * 100).round()} %',
+                          : elements[i].name,
+                      _time(elements[i].start),
+                      _time(elements[i].end),
+                      '${(elements[i].confidence * 100).round()} %',
                     ])
                       TableRowInkWell(
                         onTap: () =>
@@ -155,7 +171,7 @@ class _SongBrowserState extends State<SongBrowser> {
 
 class _SpectrumPainter extends CustomPainter {
   _SpectrumPainter(this.song, this.selected);
-  final DetectedSong song;
+  final ReviewedSong song;
   final int? selected;
   static const _palette = [
     Color(0xff101627),
@@ -176,11 +192,13 @@ class _SpectrumPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final pixels = song.spectrum!;
+    final elements = song.elements ?? const <SongElement>[];
     final paint = Paint()..isAntiAlias = false;
     final dx = size.width / previewColumns, dy = size.height / previewRows;
     for (int x = 0; x < previewColumns; x++) {
       for (int y = 0; y < previewRows; y++) {
-        paint.color = _colors[song.spectrum[x * previewRows + y]];
+        paint.color = _colors[pixels[x * previewRows + y]];
         canvas.drawRect(
           Rect.fromLTRB(
             x * dx,
@@ -195,8 +213,8 @@ class _SpectrumPainter extends CustomPainter {
     double px(double seconds) =>
         ((seconds - song.start) / (song.end - song.start)).clamp(0, 1) *
         size.width;
-    for (int i = 0; i < song.elements.length; i++) {
-      final el = song.elements[i], left = px(el.start), right = px(el.end);
+    for (int i = 0; i < elements.length; i++) {
+      final el = elements[i], left = px(el.start), right = px(el.end);
       paint.color = selected == i
           ? const Color(0x55ffffff)
           : const Color(0xaaffd65b);
