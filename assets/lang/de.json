@@ -1,4 +1,41 @@
 {
+  "songBenchmark": {
+    "title": "Strnadi · Geschwindigkeitstest",
+    "input": "Derselbe synthetische Gesang in drei Längen. WAV mit 48 kHz, drei Messungen pro Länge.",
+    "running": "Test läuft",
+    "ready": "Bereit zum Messen",
+    "done": "Test abgeschlossen",
+    "failed": "Test fehlgeschlagen",
+    "duration": "Aufnahme",
+    "median": "Median",
+    "max": "Maximum",
+    "songs": "Gesänge",
+    "first": "Erster Lauf",
+    "screenshot": "Erstelle einen Screenshot dieser Ergebnisse.",
+    "start": "Test starten",
+    "again": "Wiederholen",
+    "browse": "Erkannte Gesänge ansehen"
+  },
+  "songAnalysis": {
+    "title": "Erkannte Gesänge",
+    "running": "Gesänge in der Aufnahme werden gesucht…",
+    "empty": "Das Modell hat keinen Goldammergesang erkannt.",
+    "error": "Die Erkennung ist fehlgeschlagen.",
+    "retry": "Erneut versuchen",
+    "start": "Gesänge suchen",
+    "unfinished": "Unvollständiger Gesang",
+    "unknown": "Unbestimmter Dialekt",
+    "song": "Gesang",
+    "previous": "Vorheriger Gesang",
+    "next": "Nächster Gesang",
+    "spectrum": "Spektrogramm des Gesangs",
+    "noElements": "Das Modell konnte keine einzelnen Silben unterscheiden.",
+    "element": "Silbe",
+    "from": "Von",
+    "to": "Bis",
+    "score": "Konfidenz",
+    "phrase": "Phrase"
+  },
   "auth": {
     "administration": {
       "continue": "Über Administration anmelden",
