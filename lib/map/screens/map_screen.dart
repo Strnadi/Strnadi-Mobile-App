@@ -248,8 +248,11 @@ class _MapScreenV2State extends State<MapScreenV2> {
     if (!mounted || detail == null) return;
     showCupertinoSheet(
       context: context,
-      builder: (context) =>
-          RecordingFromMap(recording: detail.recording, user: detail.user),
+      builder: (context) => RecordingFromMap(
+        recording: detail.recording,
+        user: detail.user,
+        parts: detail.parts,
+      ),
     );
   }
 

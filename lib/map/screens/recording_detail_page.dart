@@ -6,6 +6,7 @@ import 'package:strnadi/components/liquid_glass.dart';
 import 'package:strnadi/database/Models/recording.dart';
 import 'package:strnadi/database/Models/userData.dart';
 import 'package:strnadi/localization/localization.dart';
+import 'package:strnadi/map/data/recording_parser.dart' show Part;
 import 'package:strnadi/map/recording_detail/recording_audio_player.dart';
 import 'package:strnadi/map/recording_detail/recording_detail_controller.dart';
 import 'package:strnadi/map/recording_detail/recording_detail_repository.dart';
@@ -14,7 +15,9 @@ import 'package:strnadi/map/recording_detail/recording_download_card.dart';
 import 'package:strnadi/map/recording_detail/recording_location_preview.dart';
 import 'package:strnadi/map/recording_detail/recording_metadata.dart';
 import 'package:strnadi/map/recording_detail/recording_playback_controls.dart';
+import 'package:strnadi/map/recording_detail/representative_spectrogram.dart';
 import 'package:strnadi/navigation/scaffold_with_bottom_bar.dart';
+import 'package:strnadi/song_analysis/server_song_review.dart';
 
 class RecordingFromMap extends StatefulWidget {
   const RecordingFromMap({
@@ -23,8 +26,10 @@ class RecordingFromMap extends StatefulWidget {
     required this.user,
     this.repository = const DatabaseRecordingDetailRepository(),
     this.audioFactory,
+    this.parts = const [],
   });
 
+  final List<Part> parts;
   final Recording recording;
   final UserData? user;
   final RecordingDetailRepository repository;
@@ -112,6 +117,18 @@ class _RecordingFromMapState extends State<RecordingFromMap> {
     builder: (context, _) {
       final detail = _controller;
       final recording = detail.recording;
+      final List<SpectrogramPart> serverParts = detail.scopeInvalidated
+          ? const []
+          : widget.parts.isNotEmpty
+          ? [
+              for (final p in widget.parts)
+                (id: p.id, start: p.start, end: p.end),
+            ]
+          : [
+              for (final p in detail.parts)
+                if (p.BEId case final int id when id > 0)
+                  (id: id, start: p.startTime, end: p.endTime),
+            ];
       if (!detail.isDownloading &&
           !detail.loaded &&
           recording.path?.isNotEmpty == true) {
@@ -168,6 +185,22 @@ class _RecordingFromMapState extends State<RecordingFromMap> {
                           onTogglePlay: () =>
                               _handleAction(detail.togglePlay()),
                           onSeek: detail.seekRelative,
+                        ),
+                      if (serverParts.isNotEmpty &&
+                          detail.loaded &&
+                          !detail.dialectsLoading)
+                        RepresentativeSpectrogram(
+                          key: ValueKey((recording.BEId, recording.env)),
+                          environment: recording.env,
+                          parts: serverParts,
+                          interval: detail.representativeInterval,
+                        ),
+                      for (final (index, part) in serverParts.indexed)
+                        ServerSongReview(
+                          key: ValueKey(('analysis', part.id)),
+                          partId: part.id,
+                          partNumber: index + 1,
+                          environment: recording.env,
                         ),
                       RecordingMetadata(
                         recording: recording,
