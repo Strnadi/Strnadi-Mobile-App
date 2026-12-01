@@ -128,19 +128,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('OUT'), findsNothing);
       expect(find.text('OTHER'), findsNothing);
-      final chip = find.widgetWithText(ChoiceChip, 'H');
-      await tester.tap(chip);
-      await tester.pumpAndSettle();
-      expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
+      expect(find.text('B'), findsOneWidget);
+      expect(find.text('H'), findsOneWidget);
+      expect(find.byType(ChoiceChip), findsNothing);
+      final syllable = find.widgetWithText(InkWell, 'H');
       final chart = tester.getRect(find.byType(Image));
-      final flag = tester.getRect(
-        find
-            .ancestor(
-              of: find.text('H').first,
-              matching: find.byType(IgnorePointer),
-            )
-            .first,
+      final flag = tester.getRect(syllable);
+      expect(chart.contains(flag.center), isTrue);
+      await tester.tap(syllable);
+      await tester.pumpAndSettle();
+      final selection = find.ancestor(
+        of: syllable,
+        matching: find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.selected == true,
+        ),
       );
+      expect(selection, findsOneWidget);
       expect(flag.left, closeTo(chart.left + chart.width / 3, .01));
       expect(flag.width, closeTo(chart.width / 3, .01));
       final raw = find.byType(RawImage);

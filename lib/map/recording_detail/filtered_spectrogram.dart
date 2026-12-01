@@ -174,42 +174,53 @@ class _FilteredSpectrogramState extends State<FilteredSpectrogram> {
                               (math.min(end, element.end) -
                                   math.max(start, element.start)) *
                               scale,
-                          child: IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: selected == i
-                                    ? const Color(0x66ffffff)
-                                    : null,
-                                border: Border(
-                                  bottom: const BorderSide(
-                                    color: Colors.amber,
-                                    width: 4,
-                                  ),
-                                  left: BorderSide(
-                                    color: selected == i
-                                        ? Colors.white
-                                        : Colors.amber,
-                                    width: 1,
-                                  ),
+                          child: Semantics(
+                            button: true,
+                            selected: selected == i,
+                            child: Tooltip(
+                              message:
+                                  '${(math.max(start, element.start) - start).toStringAsFixed(2)}–${(math.min(end, element.end) - start).toStringAsFixed(2)} s',
+                              child: InkWell(
+                                onTap: () => setState(
+                                  () => selected = selected == i ? null : i,
                                 ),
-                              ),
-                              child: Align(
-                                alignment: Alignment.bottomLeft,
-                                child: Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: ColoredBox(
-                                      color: Colors.black87,
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 3,
-                                        ),
-                                        child: Text(
-                                          _elementName(element),
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: Colors.white,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: selected == i
+                                        ? const Color(0x66ffffff)
+                                        : null,
+                                    border: Border(
+                                      bottom: const BorderSide(
+                                        color: Colors.amber,
+                                        width: 4,
+                                      ),
+                                      left: BorderSide(
+                                        color: selected == i
+                                            ? Colors.white
+                                            : Colors.amber,
+                                        width: 1,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Align(
+                                    alignment: Alignment.bottomLeft,
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: ColoredBox(
+                                          color: Colors.black87,
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 3,
+                                            ),
+                                            child: Text(
+                                              _elementName(element),
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: Colors.white,
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -233,21 +244,6 @@ class _FilteredSpectrogramState extends State<FilteredSpectrogram> {
                 Text('${(end - start).toStringAsFixed(2)} s'),
               ],
             ),
-            if (elements.isNotEmpty)
-              Wrap(
-                spacing: 4,
-                children: [
-                  for (final (i, e) in elements.indexed)
-                    ChoiceChip(
-                      label: Text(_elementName(e)),
-                      tooltip:
-                          '${(math.max(start, e.start) - start).toStringAsFixed(2)}–${(math.min(end, e.end) - start).toStringAsFixed(2)} s',
-                      selected: selected == i,
-                      onSelected: (active) =>
-                          setState(() => selected = active ? i : null),
-                    ),
-                ],
-              ),
           ],
         ),
       );
