@@ -8,12 +8,12 @@ import 'package:strnadi/config/config.dart';
 
 class PartAnalysisApi {
   static Uri endpoint(String base, int partId) =>
-      _endpoint(base, partId, 'analysis');
+      _endpoint(base, 'part/$partId/analysis');
 
-  static Uri _endpoint(String base, int partId, String resource) {
+  static Uri _endpoint(String base, String resource) {
     final prefix = apiBaseUri(base).pathSegments.where((s) => s.isNotEmpty);
     final version = prefix.lastOrNull == 'v1' ? '' : '/v1';
-    return apiEndpointUri(base, '$version/recordings/part/$partId/$resource');
+    return apiEndpointUri(base, '$version/recordings/$resource');
   }
 
   static Future<ClassificationResult?> fetch(
@@ -25,6 +25,33 @@ class PartAnalysisApi {
 
   static Future<Uint8List> spectrogram(int partId, CancelToken cancel) async {
     final response = await _get(partId, 'spectrogram', cancel, image: true);
+    return _png(response);
+  }
+
+  static Future<Uint8List?> filteredSpectrogram(
+    int fpId,
+    CancelToken cancel,
+  ) async {
+    final host = Config.host;
+    final environment = Config.dataEnvironment;
+    final response = await ApiDioClient.instance.getUri<dynamic>(
+      _endpoint(host, 'filtered/$fpId/spectrogram'),
+      cancelToken: cancel,
+      options: Options(
+        headers: {'Accept': 'image/png'},
+        extra: {'authRequired': false},
+        responseType: ResponseType.bytes,
+        followRedirects: false,
+        validateStatus: (status) => status == 200 || status == 404,
+      ),
+    );
+    if (host != Config.host || environment != Config.dataEnvironment) {
+      throw StateError('Recording environment changed');
+    }
+    return response.statusCode == 404 ? null : _png(response);
+  }
+
+  static Uint8List _png(Response<dynamic> response) {
     final bytes = response.data;
     if (bytes is! Uint8List || bytes.isEmpty) {
       throw const FormatException('Missing spectrogram image');
@@ -41,29 +68,28 @@ class PartAnalysisApi {
     final host = Config.host;
     final environment = Config.dataEnvironment;
     final session = await activatedAuthSessions.capture();
-    if ((!image && session == null) ||
+    if (session == null ||
         environment != Config.dataEnvironment ||
         host != Config.host) {
       throw StateError('Active recording session required');
     }
     final response = await ApiDioClient.instance.getUri<dynamic>(
-      _endpoint(host, partId, resource),
+      _endpoint(host, 'part/$partId/$resource'),
       cancelToken: cancel,
       options: Options(
         followRedirects: false,
         maxRedirects: 0,
         headers: {
-          if (session != null) 'Authorization': 'Bearer ${session.accessToken}',
+          'Authorization': 'Bearer ${session.accessToken}',
           if (image) 'Accept': 'image/png',
         },
         responseType: image ? ResponseType.bytes : ResponseType.json,
-        extra: {'authRequired': session != null},
         validateStatus: (code) => code == 200 || (!image && code == 204),
       ),
     );
     // The tenant interceptor may rotate the bearer within the same login.
     final current = await activatedAuthSessions.capture();
-    if (current?.sessionId != session?.sessionId ||
+    if (current?.sessionId != session.sessionId ||
         host != Config.host ||
         environment != Config.dataEnvironment) {
       throw StateError('Recording session changed');

@@ -33,7 +33,11 @@ import 'package:strnadi/api/controllers/maps_controller.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:strnadi/logging/app_logger.dart';
 import 'package:strnadi/database/databaseNew.dart';
-import 'package:strnadi/dialects/dialect_keyword_translator.dart';
+import 'package:strnadi/localRecordings/own_recording_dialect_parts.dart';
+import 'package:strnadi/logging/telemetry_session.dart';
+import 'package:strnadi/map/recording_detail/recording_dialect_entry.dart';
+import 'package:strnadi/map/recording_detail/recording_dialect_resolver.dart';
+import 'package:strnadi/map/recording_detail/recording_dialects_section.dart';
 import 'package:strnadi/dialects/dialect_time_resolver.dart';
 import 'package:strnadi/dialects/dynamicIcon.dart';
 import 'package:strnadi/localRecordings/incomplete_upload_prompt.dart';
@@ -48,32 +52,6 @@ import 'package:strnadi/widgets/loader.dart';
 import 'package:dio/dio.dart';
 
 final logger = AppLogger(scope: 'localRecordings.recListItem');
-
-class _DialectDetailValue {
-  const _DialectDetailValue({
-    required this.displayLabel,
-    required this.canonicalCode,
-  });
-
-  final String displayLabel;
-  final String canonicalCode;
-}
-
-class _DialectDetailEntry {
-  const _DialectDetailEntry({
-    this.userGuess,
-    this.aiPrediction,
-    this.adminFinal,
-    this.startOffset,
-    this.endOffset,
-  });
-
-  final _DialectDetailValue? userGuess;
-  final _DialectDetailValue? aiPrediction;
-  final _DialectDetailValue? adminFinal;
-  final Duration? startOffset;
-  final Duration? endOffset;
-}
 
 class RecordingItem extends StatefulWidget {
   final Recording recording;
@@ -106,9 +84,11 @@ class _RecordingItemState extends State<RecordingItem> {
   double? _scrubProgress;
   final RecordingSendCoordinator _sendCoordinator = RecordingSendCoordinator();
 
-  List<_DialectDetailEntry> _dialectDetails = const [];
+  final _sessionGeneration = TelemetrySession.foreground.generation;
+  int _dialectRequest = 0;
+  List<RecordingDialectEntry> _dialectDetails = const [];
   bool _dialectDetailsLoading = false;
-  Map<String, Color> _dialectColorsByCode = const {};
+  String? _dialectsError;
 
   final MapController _mapController = MapController();
   bool _mapReady = false;
@@ -157,15 +137,20 @@ class _RecordingItemState extends State<RecordingItem> {
   void didUpdateWidget(covariant RecordingItem oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.recording, widget.recording)) {
+      final previous = _recording;
       _recording = widget.recording;
+      if (previous.id != _recording.id ||
+          previous.BEId != _recording.BEId ||
+          previous.env != _recording.env) {
+        unawaited(_loadDialectDetails());
+      }
     }
   }
 
   Future<void> _initializeRecording() async {
     await getParts();
     if (!mounted) return;
-    await _loadDialectDetails();
-    if (!mounted) return;
+    unawaited(_loadDialectDetails());
 
     logger.i(
       '[RecordingItem] initializing recording ${_recording.id}; '
@@ -224,161 +209,77 @@ class _RecordingItemState extends State<RecordingItem> {
         oncePerSession: false,
       );
       if (!mounted) return;
-      await _fetchRecordings();
+      await _fetchRecordings(refreshDialects: false);
     });
   }
 
-  _DialectDetailValue? _dialectDetailValueOrNull(String? raw) {
-    if (raw == null) return null;
-    final String english = (DialectKeywordTranslator.toEnglish(raw) ?? raw)
-        .trim();
-    if (english.isEmpty) return null;
-    const Set<String> hidden = <String>{
-      'Unknown',
-      'Unknown dialect',
-      'Undetermined',
-      'Unassessed',
-    };
-    if (hidden.contains(english)) return null;
-    return _DialectDetailValue(
-      displayLabel: DialectKeywordTranslator.toLocalized(english),
-      canonicalCode: english,
-    );
-  }
+  bool get _dialectScopeCurrent =>
+      _recording.env == Config.dataEnvironment &&
+      _sessionGeneration == TelemetrySession.foreground.generation;
 
   Future<void> _loadDialectDetails() async {
-    final int? recordingId = _recording.id;
-    if (recordingId == null) {
-      if (!mounted) return;
+    final request = ++_dialectRequest;
+    final recording = _recording;
+    final id = recording.id;
+    final host = Config.host;
+    bool current() =>
+        mounted &&
+        request == _dialectRequest &&
+        _dialectScopeCurrent &&
+        host == Config.host &&
+        _recording.id == id;
+    if (!current()) return;
+    setState(() {
+      _dialectDetails = const [];
+      _dialectsError = null;
+      _dialectDetailsLoading = id != null;
+    });
+    if (id == null) return;
+    try {
+      final rows = await loadOwnRecordingDialectParts(
+        localId: id,
+        environment: recording.env,
+        host: host,
+        current: current,
+      );
+      if (!current()) return;
+      final entries = RecordingDialectResolver(
+        recordingCreatedAt: recording.createdAt,
+        totalSeconds: recording.totalSeconds,
+        parts: parts
+            .where((p) => p.recordingId == id)
+            .map((p) => DialectTimeSegment(start: p.startTime, end: p.endTime)),
+      ).resolve(rows, includeSources: true);
+      var colored = entries;
+      try {
+        colored = await RecordingDialectEntry.loadColors(
+          entries,
+          DialectColorCache.getColors,
+        );
+      } catch (error, stack) {
+        logger.w(
+          'Could not load dialect colors.',
+          error: error,
+          stackTrace: stack,
+        );
+      }
+      if (!current()) return;
       setState(() {
-        _dialectDetails = const [];
-        _dialectColorsByCode = const {};
+        _dialectDetails = colored;
         _dialectDetailsLoading = false;
       });
-      return;
-    }
-
-    if (mounted) {
+    } catch (error, stack) {
+      if (!current()) return;
+      logger.w(
+        'Could not load recording dialects.',
+        error: error,
+        stackTrace: stack,
+      );
       setState(() {
-        _dialectDetailsLoading = true;
+        _dialectsError = 'Could not load recording dialects';
+        _dialectDetailsLoading = false;
       });
     }
-
-    final List<_DialectDetailEntry> entries = <_DialectDetailEntry>[];
-
-    try {
-      final detectedDialects =
-          await DatabaseNew.getDetectedDialectsByRecordingLocalId(recordingId);
-      if (!mounted) return;
-      for (final d in detectedDialects) {
-        final Duration? startOffset = d.filteredPartStartDate == null
-            ? null
-            : _offsetWithinConcatenated(d.filteredPartStartDate!);
-        final Duration? rawEndOffset = d.filteredPartEndDate == null
-            ? null
-            : _offsetWithinConcatenated(d.filteredPartEndDate!);
-        final Duration? endOffset =
-            (startOffset != null &&
-                rawEndOffset != null &&
-                rawEndOffset < startOffset)
-            ? startOffset
-            : rawEndOffset;
-        final entry = _DialectDetailEntry(
-          userGuess: _dialectDetailValueOrNull(d.userGuessDialect),
-          aiPrediction: _dialectDetailValueOrNull(d.predictedDialect),
-          adminFinal: _dialectDetailValueOrNull(d.confirmedDialect),
-          startOffset: startOffset,
-          endOffset: endOffset,
-        );
-        if (entry.userGuess == null &&
-            entry.aiPrediction == null &&
-            entry.adminFinal == null) {
-          continue;
-        }
-        entries.add(entry);
-      }
-
-      if (entries.isEmpty) {
-        final legacyDialects = await DatabaseNew.getDialectsByRecordingId(
-          recordingId,
-        );
-        if (!mounted) return;
-        for (final d in legacyDialects) {
-          final Duration startOffset = _offsetWithinConcatenated(d.startDate);
-          final Duration rawEndOffset = _offsetWithinConcatenated(d.endDate);
-          final Duration endOffset = rawEndOffset < startOffset
-              ? startOffset
-              : rawEndOffset;
-          final entry = _DialectDetailEntry(
-            userGuess: _dialectDetailValueOrNull(d.userGuessDialect),
-            aiPrediction: null,
-            adminFinal: _dialectDetailValueOrNull(d.adminDialect),
-            startOffset: startOffset,
-            endOffset: endOffset,
-          );
-          if (entry.userGuess == null && entry.adminFinal == null) continue;
-          entries.add(entry);
-        }
-      }
-    } catch (e, stackTrace) {
-      logger.e(
-        'Failed to load dialect details for recording $recordingId: $e',
-        error: e,
-        stackTrace: stackTrace,
-      );
-    }
-
-    final Set<String> seen = <String>{};
-    final List<_DialectDetailEntry> unique = <_DialectDetailEntry>[];
-    for (final entry in entries) {
-      final key =
-          '${entry.userGuess?.canonicalCode ?? ''}|${entry.aiPrediction?.canonicalCode ?? ''}|${entry.adminFinal?.canonicalCode ?? ''}|${entry.startOffset?.inMilliseconds ?? ''}|${entry.endOffset?.inMilliseconds ?? ''}';
-      if (seen.add(key)) {
-        unique.add(entry);
-      }
-    }
-
-    final Set<String> requestedCodes = <String>{};
-    for (final entry in unique) {
-      if (entry.userGuess != null) {
-        requestedCodes.add(entry.userGuess!.canonicalCode);
-      }
-      if (entry.aiPrediction != null) {
-        requestedCodes.add(entry.aiPrediction!.canonicalCode);
-      }
-      if (entry.adminFinal != null) {
-        requestedCodes.add(entry.adminFinal!.canonicalCode);
-      }
-    }
-
-    Map<String, Color> colorMap = const {};
-    if (requestedCodes.isNotEmpty) {
-      final List<String> codes = requestedCodes.toList();
-      try {
-        final List<Color> colors = await DialectColorCache.getColors(codes);
-        if (!mounted) return;
-        colorMap = <String, Color>{
-          for (var i = 0; i < codes.length; i++)
-            codes[i]: i < colors.length ? colors[i] : Colors.grey.shade400,
-        };
-      } catch (e, stackTrace) {
-        logger.e(
-          'Failed to resolve dialect detail colors: $e',
-          error: e,
-          stackTrace: stackTrace,
-        );
-        colorMap = <String, Color>{
-          for (final code in codes) code: Colors.grey.shade400,
-        };
-      }
-    }
-
-    if (!mounted) return;
-    setState(() {
-      _dialectDetails = unique;
-      _dialectColorsByCode = colorMap;
-      _dialectDetailsLoading = false;
-    });
   }
 
   Future<void> getData() async {
@@ -464,12 +365,15 @@ class _RecordingItemState extends State<RecordingItem> {
     });
   }
 
-  Future<void> _fetchRecordings() async {
+  Future<void> _fetchRecordings({bool refreshDialects = true}) async {
+    final oldBackendId = _recording.BEId;
     await _refreshRecordingState();
     if (!mounted) return;
     await getParts();
     if (!mounted) return;
-    await _loadDialectDetails();
+    if (refreshDialects || oldBackendId != _recording.BEId) {
+      await _loadDialectDetails();
+    }
   }
 
   Future<void> _resendUnsentPartsForCurrentRecording() async {
@@ -640,21 +544,6 @@ class _RecordingItemState extends State<RecordingItem> {
       return Duration.zero;
     }
     return Duration(seconds: fallbackSeconds);
-  }
-
-  Iterable<DialectTimeSegment> _dialectTimeSegments() sync* {
-    for (final part in parts) {
-      yield DialectTimeSegment(start: part.startTime, end: part.endTime);
-    }
-  }
-
-  Duration _offsetWithinConcatenated(DateTime timestamp) {
-    return resolveDialectOffset(
-      timestamp: timestamp,
-      recordingCreatedAt: _recording.createdAt,
-      parts: _dialectTimeSegments(),
-      totalSeconds: _recording.totalSeconds,
-    );
   }
 
   Duration _displayPlaybackPosition() {
@@ -943,150 +832,6 @@ class _RecordingItemState extends State<RecordingItem> {
     } catch (e, stackTrace) {
       logger.e('Reverse geocode error: $e', error: e, stackTrace: stackTrace);
     }
-  }
-
-  Color _dialectColorForCode(String canonicalCode) {
-    return _dialectColorsByCode[canonicalCode] ?? Colors.grey.shade400;
-  }
-
-  String _formatDurationLabel(Duration value) {
-    if (value <= Duration.zero) {
-      return '0:00';
-    }
-    final int totalSeconds = value.inSeconds;
-    final int minutes = totalSeconds ~/ 60;
-    final int seconds = totalSeconds % 60;
-    return '$minutes:${seconds.toString().padLeft(2, '0')}';
-  }
-
-  String _formatDialectTimeRange(Duration? start, Duration? end) {
-    if (start == null || end == null) return '';
-    final String startText = _formatDurationLabel(start);
-    final String endText = _formatDurationLabel(end);
-    if (startText == endText) {
-      return startText;
-    }
-    return '$startText - $endText';
-  }
-
-  Widget _buildDialectDetailLine(String label, _DialectDetailValue value) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Text(
-          '$label: ',
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-        ),
-        Container(
-          width: 12,
-          height: 12,
-          margin: const EdgeInsets.only(right: 8),
-          decoration: BoxDecoration(
-            color: _dialectColorForCode(value.canonicalCode),
-            borderRadius: BorderRadius.circular(3),
-            border: Border.all(color: Colors.black12),
-          ),
-        ),
-        Expanded(
-          child: Text(value.displayLabel, style: const TextStyle(fontSize: 13)),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDialectDetailCard(_DialectDetailEntry entry) {
-    final List<Widget> lines = <Widget>[];
-    final bool hasEvaluatedGuess =
-        entry.aiPrediction != null || entry.adminFinal != null;
-    final String timeRange = hasEvaluatedGuess
-        ? _formatDialectTimeRange(entry.startOffset, entry.endOffset)
-        : '';
-
-    if (timeRange.isNotEmpty) {
-      lines.add(
-        Text(
-          timeRange,
-          style: TextStyle(
-            fontSize: 12,
-            color: Colors.grey.shade700,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      );
-    }
-
-    if (entry.userGuess != null) {
-      if (lines.isNotEmpty) lines.add(const SizedBox(height: 4));
-      lines.add(
-        _buildDialectDetailLine(
-          t('recListItem.dialectDetails.userGuess'),
-          entry.userGuess!,
-        ),
-      );
-    }
-    if (entry.aiPrediction != null) {
-      if (lines.isNotEmpty) lines.add(const SizedBox(height: 4));
-      lines.add(
-        _buildDialectDetailLine(
-          t('recListItem.dialectDetails.aiPrediction'),
-          entry.aiPrediction!,
-        ),
-      );
-    }
-    if (entry.adminFinal != null) {
-      if (lines.isNotEmpty) lines.add(const SizedBox(height: 4));
-      lines.add(
-        _buildDialectDetailLine(
-          t('recListItem.dialectDetails.adminFinal'),
-          entry.adminFinal!,
-        ),
-      );
-    }
-
-    if (lines.isEmpty) return const SizedBox.shrink();
-
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey.shade300),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: lines,
-      ),
-    );
-  }
-
-  Widget _buildDialectDetailsSection() {
-    return Container(
-      padding: const EdgeInsets.all(10.0),
-      decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            t('dialectBadge.title'),
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-          ),
-          if (_dialectDetailsLoading) ...[
-            const SizedBox(height: 8),
-            const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-          ] else ...[
-            const SizedBox(height: 8),
-            for (final entry in _dialectDetails) _buildDialectDetailCard(entry),
-          ],
-        ],
-      ),
-    );
   }
 
   @override
@@ -1380,6 +1125,29 @@ class _RecordingItemState extends State<RecordingItem> {
                             ],
                           ),
                         ),
+                      if (_dialectScopeCurrent &&
+                          (loaded || _dialectDetailsLoading))
+                        RecordingDialectsSection(
+                          key: ValueKey((
+                            _recording.env,
+                            _recording.id,
+                            _recording.BEId,
+                          )),
+                          environment: _recording.env,
+                          entries: _dialectDetails,
+                          error: _dialectsError,
+                          loading: _dialectDetailsLoading,
+                          parts: [
+                            for (final part in parts)
+                              if (part.recordingId == _recording.id &&
+                                  (part.BEId ?? 0) > 0)
+                                (
+                                  id: part.BEId!,
+                                  start: part.startTime,
+                                  end: part.endTime,
+                                ),
+                          ],
+                        ),
                       const SizedBox(height: 10),
                       Container(
                         padding: const EdgeInsets.all(10.0),
@@ -1447,8 +1215,6 @@ class _RecordingItemState extends State<RecordingItem> {
                           path: _recording.path!,
                           automatic: false,
                         ),
-                      if (_dialectDetailsLoading || _dialectDetails.isNotEmpty)
-                        _buildDialectDetailsSection(),
                       const SizedBox(height: 10),
                       Container(
                         padding: const EdgeInsets.all(10.0),

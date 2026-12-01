@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:strnadi/localization/localization.dart';
+import 'package:strnadi/api/services/part_analysis_api.dart';
+import 'filtered_spectrogram.dart';
 import 'recording_dialect_entry.dart';
 
 class RecordingDialectsSection extends StatelessWidget {
@@ -8,8 +10,16 @@ class RecordingDialectsSection extends StatelessWidget {
     required this.loading,
     required this.error,
     required this.entries,
+    required this.environment,
+    this.parts = const [],
+    this.loadPng = PartAnalysisApi.filteredSpectrogram,
+    this.loadAnalysis = PartAnalysisApi.fetch,
   });
 
+  final String environment;
+  final List<SpectrogramPart> parts;
+  final LoadFilteredSpectrogram loadPng;
+  final LoadPartAnalysis loadAnalysis;
   final bool loading;
   final String? error;
   final List<RecordingDialectEntry> entries;
@@ -82,78 +92,106 @@ class RecordingDialectsSection extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(10.0),
       decoration: decoration,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(t('dialectBadge.title'), style: titleStyle),
-          const SizedBox(height: 8),
-          for (final entry in entries) _buildDialectTile(entry),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDialectTile(RecordingDialectEntry entry) {
-    final Color baseColor = entry.color;
-    final Color borderColor = entry.isRepresentant
-        ? baseColor
-        : Colors.grey.shade400;
-    final Color background = baseColor.withOpacity(0.12);
-
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: background,
-        border: Border.all(
-          color: borderColor,
-          width: entry.isRepresentant ? 1.5 : 1,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(t('dialectBadge.title'), style: titleStyle),
+            const SizedBox(height: 8),
+            for (final (index, entry) in entries.indexed)
+              _buildDialectTile(entry, initiallyExpanded: index == 0),
+          ],
         ),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 12,
-            height: 12,
-            margin: const EdgeInsets.only(top: 4),
-            decoration: BoxDecoration(color: baseColor, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        entry.displayLabel,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                    if (entry.isRepresentant)
-                      Icon(Icons.star_rounded, size: 16, color: baseColor),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _formatTimeRange(entry.startOffset, entry.endOffset),
-                  style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
 
-  String _formatTimeRange(Duration start, Duration end) {
+  Widget _buildDialectTile(
+    RecordingDialectEntry entry, {
+    required bool initiallyExpanded,
+  }) {
+    final start = entry.startDate, end = entry.endDate;
+    final part = entry.hasSpectrum
+        ? parts
+              .where(
+                (p) =>
+                    p.start != null &&
+                    p.end != null &&
+                    !start!.isBefore(p.start!) &&
+                    !end!.isAfter(p.end!),
+              )
+              .singleOrNull
+        : null;
+    final source = switch (entry.confidence) {
+      RecordingDialectConfidence.confirmed => t(
+        'map.clusterPicker.sources.confirmed',
+      ),
+      RecordingDialectConfidence.predicted => t('map.clusterPicker.sources.ai'),
+      RecordingDialectConfidence.userGuess => t(
+        'map.clusterPicker.sources.user',
+      ),
+      RecordingDialectConfidence.unknown => null,
+    };
+    return ExpansionTile(
+      key: entry.filteredPartId == null
+          ? ObjectKey(entry)
+          : ValueKey((entry.filteredPartId, entry.canonicalCode)),
+      initiallyExpanded: initiallyExpanded,
+      tilePadding: const EdgeInsets.symmetric(horizontal: 6),
+      childrenPadding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      leading: Icon(
+        entry.isRepresentant ? Icons.star_rounded : Icons.circle,
+        size: entry.isRepresentant ? 22 : 14,
+        color: entry.color,
+        semanticLabel: entry.isRepresentant
+            ? t('songAnalysis.representative')
+            : null,
+      ),
+      title: Text(entry.displayLabel),
+      subtitle: Text(
+        [
+          if (entry.isRepresentant) t('songAnalysis.representative'),
+          ?_timeLabel(entry),
+          ?source,
+        ].join(' · '),
+      ),
+      children: [
+        for (final source in entry.sourceLabels.entries)
+          Text('${t(source.key)} · ${source.value}'),
+        if (entry.hasSpectrum)
+          FilteredSpectrogram(
+            filteredPartId: entry.filteredPartId!,
+            start: start!,
+            end: end!,
+            part: part,
+            environment: environment,
+            loadPng: loadPng,
+            loadAnalysis: loadAnalysis,
+          )
+        else
+          Text(t('map.spectrogram.unavailable')),
+      ],
+    );
+  }
+
+  String? _timeLabel(RecordingDialectEntry entry) {
+    final start = entry.startOffset, end = entry.endOffset ?? start;
+    if (start == null || end == null) return null;
+    final from = entry.startDate, to = entry.endDate;
+    if (start == end && from != null && to != null && to.isAfter(from)) {
+      String clock(DateTime value) {
+        final time = value.toLocal();
+        return [
+          time.hour,
+          time.minute,
+          time.second,
+        ].map((n) => n.toString().padLeft(2, '0')).join(':');
+      }
+
+      return '${clock(from)} – ${clock(to)}';
+    }
     final String startText = _formatDurationLabel(start);
     final String endText = _formatDurationLabel(end);
     if (startText == endText) {
@@ -172,9 +210,9 @@ class RecordingDialectsSection extends StatelessWidget {
     final int seconds = totalSeconds % 60;
     String twoDigits(int n) => n.toString().padLeft(2, '0');
     if (hours > 0) {
-      return '${hours}:${twoDigits(minutes)}:${twoDigits(seconds)}';
+      return '$hours:${twoDigits(minutes)}:${twoDigits(seconds)}';
     }
     final int totalMinutes = totalSeconds ~/ 60;
-    return '${totalMinutes}:${twoDigits(seconds)}';
+    return '$totalMinutes:${twoDigits(seconds)}';
   }
 }

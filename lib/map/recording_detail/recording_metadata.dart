@@ -10,12 +10,10 @@ class RecordingMetadata extends StatelessWidget {
     super.key,
     required this.recording,
     required this.user,
-    required this.dialects,
   });
 
   final Recording recording;
   final UserData? user;
-  final Widget dialects;
 
   @override
   Widget build(BuildContext context) {
@@ -48,8 +46,6 @@ class RecordingMetadata extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        dialects,
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.all(10),

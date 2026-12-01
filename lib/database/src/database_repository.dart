@@ -3810,6 +3810,45 @@ class DatabaseNew {
     }
   }
 
+  /// Includes cached excerpts without a dialect and retains the server excerpt ID.
+  static Future<List<Map<String, dynamic>>> getCachedDialectParts(
+    int recordingId,
+  ) async {
+    final db = await database;
+    final rows = await db.rawQuery(
+      '''
+      SELECT fp.id AS localId, fp.BEId AS id, fp.startDate, fp.endDate,
+             fp.representant AS representantFlag,
+             dd.userGuessDialect, dd.predictedDialect, dd.confirmedDialect
+      FROM FilteredRecordingParts fp
+      JOIN recordings r ON r.id = fp.recordingLocalId AND r.env = ?
+      LEFT JOIN DetectedDialects dd ON dd.filteredPartLocalId = fp.id
+      WHERE fp.recordingLocalId = ?
+      ORDER BY fp.id, dd.id
+    ''',
+      [Config.dataEnvironment, recordingId],
+    );
+    final parts = <int, Map<String, dynamic>>{};
+    for (final row in rows) {
+      final part = parts.putIfAbsent(
+        row['localId'] as int,
+        () => {
+          'id': row['id'],
+          'startDate': row['startDate'],
+          'endDate': row['endDate'],
+          'representantFlag': row['representantFlag'],
+          'detectedDialects': <Map<String, dynamic>>[],
+        },
+      );
+      (part['detectedDialects'] as List<Map<String, dynamic>>).add({
+        'userGuessDialect': row['userGuessDialect'],
+        'predictedDialect': row['predictedDialect'],
+        'confirmedDialect': row['confirmedDialect'],
+      });
+    }
+    return parts.values.toList();
+  }
+
   static Future<List<DetectedDialect>> getDetectedDialectsByRecordingLocalId(
     int recordingLocalId,
   ) async {

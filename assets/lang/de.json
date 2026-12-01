@@ -480,6 +480,9 @@
     "no_nickname": "Benutzer hat keinen Spitznamen"
   },
   "map": {
+    "spectrogram": {
+      "unavailable": "Für diesen Ausschnitt ist kein Spektrogramm verfügbar."
+    },
     "clusterPicker": {
       "title": "Aufnahmen",
       "recording": "Aufnahme",

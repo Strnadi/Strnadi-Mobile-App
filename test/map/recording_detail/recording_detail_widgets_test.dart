@@ -86,6 +86,7 @@ void main() {
       const MaterialApp(
         home: Scaffold(
           body: RecordingDialectsSection(
+            environment: 'prod',
             loading: true,
             error: null,
             entries: [],
@@ -99,6 +100,7 @@ void main() {
       const MaterialApp(
         home: Scaffold(
           body: RecordingDialectsSection(
+            environment: 'prod',
             loading: false,
             error: 'unavailable',
             entries: [],
@@ -148,6 +150,7 @@ void main() {
                         ),
                         const SizedBox(height: 16),
                         const RecordingDialectsSection(
+                          environment: 'prod',
                           loading: false,
                           error: null,
                           entries: [

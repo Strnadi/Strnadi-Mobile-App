@@ -24,6 +24,7 @@ enum RecordingDetailActionResult {
 class RecordingDetailController extends ChangeNotifier {
   RecordingDetailController({
     required Recording recording,
+    this.mapPartTimes = const [],
     required RecordingAudioPlayer audio,
     RecordingDetailRepository repository =
         const DatabaseRecordingDetailRepository(),
@@ -49,6 +50,7 @@ class RecordingDetailController extends ChangeNotifier {
 
   final RecordingAudioPlayer _audio;
   final RecordingDetailRepository _repository;
+  final List<DialectTimeSegment> mapPartTimes;
   final AppLogger _logger = AppLogger(
     scope: 'map.recording_detail.recording_detail_controller',
   );
@@ -69,7 +71,6 @@ class RecordingDetailController extends ChangeNotifier {
   double downloadProgress = 0;
   bool dialectsLoading = false;
   String? dialectsError;
-  ({DateTime start, DateTime end})? representativeInterval;
   RecordingDetailScope? _scope;
   CancelToken? _downloadCancelToken;
   int _generation = 0;
@@ -195,7 +196,6 @@ class RecordingDetailController extends ChangeNotifier {
   }
 
   Future<void> _loadDialects(int generation) async {
-    representativeInterval = null;
     final backendId = recording.BEId;
     if (backendId == null) {
       dialectEntries = const [];
@@ -213,33 +213,24 @@ class RecordingDetailController extends ChangeNotifier {
         _scope!.host,
       );
       if (!await _current(generation)) return;
-      representativeInterval = RecordingDialectResolver.firstRepresentative(
-        payload,
-      );
       final entries = RecordingDialectResolver(
         recordingCreatedAt: recording.createdAt,
         totalSeconds: recording.totalSeconds,
-        parts: parts.map(
-          (part) =>
-              DialectTimeSegment(start: part.startTime, end: part.endTime),
-        ),
+        parts: mapPartTimes.isNotEmpty
+            ? mapPartTimes
+            : parts.map(
+                (part) => DialectTimeSegment(
+                  start: part.startTime,
+                  end: part.endTime,
+                ),
+              ),
       ).resolve(payload);
-      final codes = entries
-          .map((entry) => entry.canonicalCode)
-          .toSet()
-          .toList();
-      final colors = codes.isEmpty
-          ? <Color>[]
-          : await _repository.loadDialectColors(codes);
+      final colored = await RecordingDialectEntry.loadColors(
+        entries,
+        _repository.loadDialectColors,
+      );
       if (!await _current(generation)) return;
-      final colorsByCode = {
-        for (var i = 0; i < codes.length; i++)
-          codes[i]: i < colors.length ? colors[i] : Colors.grey.shade400,
-      };
-      dialectEntries = [
-        for (final entry in entries)
-          entry.withColor(colorsByCode[entry.canonicalCode]!),
-      ];
+      dialectEntries = colored;
     } catch (error, stack) {
       if (!await _current(generation)) return;
       dialectEntries = const [];
@@ -358,7 +349,6 @@ class RecordingDetailController extends ChangeNotifier {
     isDownloading = false;
     dialectsLoading = false;
     parts = const [];
-    representativeInterval = null;
     dialectEntries = const [];
     _downloadCancelToken?.cancel('Recording session changed.');
     unawaited(_audio.pause());
