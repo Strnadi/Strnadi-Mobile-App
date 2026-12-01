@@ -97,6 +97,22 @@ void main() {
       expect(queued, [1]);
     });
   }
+  test(
+    'project activation during an old scan reruns recovery in the new scope',
+    () async {
+      final gate = Completer<void>();
+      scheduler = (_) => gate.future;
+      final first = retry.retry();
+      await Future<void>.delayed(Duration.zero);
+      environment = 'prod';
+      recordings = [recording(3)..env = 'prod'];
+      await retry.retry(afterScopeChange: true);
+      gate.complete();
+      await first;
+      expect(queued, [1, 3]);
+    },
+  );
+
   test('overlapping reconnect events do not schedule duplicate work', () async {
     final gate = Completer<void>();
     scheduler = (_) => gate.future;

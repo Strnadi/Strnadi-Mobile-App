@@ -483,6 +483,9 @@
     "no_nickname": "User has no nickname"
   },
   "map": {
+    "spectrogram": {
+      "unavailable": "No spectrogram is available for this excerpt."
+    },
     "clusterPicker": {
       "title": "Recordings",
       "recording": "Recording",

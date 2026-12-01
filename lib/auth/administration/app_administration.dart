@@ -1,3 +1,4 @@
+import 'package:strnadi/dialects/dynamicIcon.dart';
 import 'package:strnadi/firebase/firebase.dart' as firebase;
 import 'package:strnadi/projects/project_diagnostics.dart';
 import 'dart:convert';
@@ -22,6 +23,9 @@ class AppAdministration {
   static int _generation = 0;
   static bool _committingProject = false;
   static String? projectNotice;
+  static Future<void> Function()? onProjectActivated;
+  @visibleForTesting
+  static Future<void> Function()? refreshPaletteForTesting;
 
   @visibleForTesting
   static Future<void> Function()? detachNotificationsForTesting;
@@ -240,6 +244,30 @@ class AppAdministration {
         }
       }
     }
+    for (final effect in <(ProjectOperation, Future<void> Function()?)>[
+      (ProjectOperation.retryPendingUploads, onProjectActivated),
+      (
+        ProjectOperation.refreshPalette,
+        refreshPaletteForTesting ?? DynamicIcon.refreshAllDialects,
+      ),
+    ]) {
+      if (generation != _generation || !identical(_session, candidate)) {
+        throw const OAuthFailure(OAuthFailureKind.staleSession);
+      }
+      try {
+        await effect.$2?.call();
+      } catch (error, stackTrace) {
+        ProjectDiagnostics.failure(
+          effect.$1,
+          error,
+          stackTrace,
+          afterSessionChange: true,
+        );
+      }
+    }
+    if (generation != _generation || !identical(_session, candidate)) {
+      throw const OAuthFailure(OAuthFailureKind.staleSession);
+    }
   }
 
   /// Missing or retired login state is normal at startup, not a discovery error.
@@ -450,6 +478,30 @@ class AppAdministration {
     return administration
         ? await owner.administrationCredential(expectedSubject: before.userId)
         : credential.accessToken;
+  }
+
+  /// Failed login can leave a browser SSO cookie even without a project token.
+  static Future<void> logoutAfterFailedLogin() async {
+    final owner = session;
+    try {
+      await (detachNotificationsForTesting ?? firebase.deleteToken)();
+    } catch (error, stackTrace) {
+      ProjectDiagnostics.failure(
+        ProjectOperation.syncNotifications,
+        error,
+        stackTrace,
+      );
+    }
+    await close();
+    await activatedAuthSessions.invalidate();
+    const store = SecureStorageAuthSessionKeyValueStore();
+    await cacheUserProfileMetadata(
+      null,
+      write: (key, value) => store.delete(key),
+    );
+    if (!await owner.endBrowserSession()) {
+      throw const OAuthFailure(OAuthFailureKind.cancelled);
+    }
   }
 
   /// Capture the old environment before cleanup or an environment switch.

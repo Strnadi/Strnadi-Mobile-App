@@ -62,6 +62,36 @@ void main() {
         78,
         71,
       ]);
+      final publicPaths = <String>[];
+      dio.httpClientAdapter = _Transport((options) async {
+        publicPaths.add(options.uri.path);
+        expect(options.method, 'GET');
+        expect(options.data, isNull);
+        expect(options.headers.containsKey('Authorization'), isFalse);
+        expect(options.headers['Accept'], 'image/png');
+        expect(options.followRedirects, isFalse);
+        expect(options.responseType, ResponseType.bytes);
+        return ResponseBody.fromBytes([
+          137,
+          80,
+          78,
+          71,
+        ], publicPaths.length == 1 ? 200 : 404);
+      });
+      expect(await PartAnalysisApi.filteredSpectrogram(930, CancelToken()), [
+        137,
+        80,
+        78,
+        71,
+      ]);
+      expect(
+        await PartAnalysisApi.filteredSpectrogram(929, CancelToken()),
+        isNull,
+      );
+      expect(publicPaths.map((path) => path.substring(path.indexOf('/v1/'))), [
+        '/v1/recordings/filtered/930/spectrogram',
+        '/v1/recordings/filtered/929/spectrogram',
+      ]);
       var calls = 0;
       dio.httpClientAdapter = _Transport((options) async {
         calls++;
@@ -88,6 +118,10 @@ void main() {
       );
       await expectLater(
         PartAnalysisApi.fetch(72, CancelToken()),
+        throwsStateError,
+      );
+      await expectLater(
+        PartAnalysisApi.spectrogram(83, CancelToken()),
         throwsStateError,
       );
       expect(calls, 2);

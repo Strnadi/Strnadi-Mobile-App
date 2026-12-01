@@ -11,6 +11,7 @@ Map<String, dynamic> part({
   String start = '2026-09-15T10:00:00Z',
   String end = '2026-09-15T10:00:05Z',
 }) => {
+  'id': 930,
   'representantFlag': representant,
   'startDate': start,
   'endDate': end,
@@ -29,25 +30,23 @@ void main() {
     totalSeconds: 30,
   );
 
-  test('admin-confirmed parts win over predicted representative parts', () {
-    final result = resolver.resolve([
-      part(predicted: 'BC', representant: true),
-      part(confirmed: 'BE', predicted: 'BC'),
-    ]);
-    expect(result.map((entry) => entry.canonicalCode), ['BE']);
-    expect(result.single.confidence, RecordingDialectConfidence.confirmed);
-    expect(result.single.isRepresentant, isFalse);
-  });
-
-  test('authoritative no-dialect suppresses guesses and predicted parts', () {
-    expect(
-      resolver.resolve([
-        part(confirmed: 'No dialect', predicted: 'BC', guessed: 'BE'),
+  test(
+    'keeps every excerpt and applies confirmed precedence within each one',
+    () {
+      final result = resolver.resolve([
         part(predicted: 'BC', representant: true),
-      ]),
-      isEmpty,
-    );
-  });
+        part(confirmed: 'BE', predicted: 'BC'),
+        part(confirmed: 'No dialect', predicted: 'BC', guessed: 'BE'),
+      ]);
+      expect(result.map((entry) => entry.canonicalCode), [
+        'BC',
+        'BE',
+        'No Dialect',
+      ]);
+      expect(result[1].confidence, RecordingDialectConfidence.confirmed);
+      expect(result.map((e) => e.hasSpectrum), [true, true, false]);
+    },
+  );
 
   test('unknown confirmed sentinel permits meaningful prediction', () {
     final entry = resolver.resolve([
@@ -59,7 +58,10 @@ void main() {
 
   test('representative selection and timestamp sorting are preserved', () {
     final result = resolver.resolve([
-      part(predicted: 'BE'),
+      part(predicted: 'Unfinished'),
+      part(guessed: 'AA', start: '2026-09-15T10:00:02Z'),
+      part(predicted: 'BE', start: '2026-09-15T10:00:03Z'),
+      part(predicted: 'BD'),
       part(
         predicted: 'BC',
         representant: 'yes',
@@ -68,8 +70,16 @@ void main() {
       ),
       part(guessed: 'CD', representant: 1),
     ]);
-    expect(result.map((entry) => entry.canonicalCode), ['CD', 'BC']);
-    expect(result.every((entry) => entry.isRepresentant), isTrue);
+    expect(result.map((entry) => entry.canonicalCode), [
+      'CD',
+      'BC',
+      'BD',
+      'BE',
+      'Unfinished',
+      'AA',
+    ]);
+    expect(result.take(2).every((entry) => entry.isRepresentant), isTrue);
+    expect(result.first.hasSpectrum, isFalse);
     expect(result.first.confidence, RecordingDialectConfidence.userGuess);
   });
 
@@ -109,10 +119,14 @@ void main() {
       ),
     ]).single;
     expect(entry.startOffset, const Duration(seconds: 7));
-    expect(entry.endOffset, const Duration(seconds: 7));
+    expect(entry.endOffset, isNull);
+    expect(entry.hasSpectrum, isFalse);
     expect(
-      resolver.resolve([part(predicted: 'BC', start: 'invalid')]),
-      isEmpty,
+      resolver
+          .resolve([part(predicted: 'BC', start: 'invalid')])
+          .single
+          .hasSpectrum,
+      isFalse,
     );
   });
 }

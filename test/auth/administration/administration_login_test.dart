@@ -49,6 +49,49 @@ void main() {
     },
   );
 
+  testWidgets(
+    'failed login offers logout and disables actions during cleanup',
+    (tester) async {
+      final pending = Completer<void>();
+      var logoutCalls = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdministrationLogin(
+            signIn: () async {
+              throw const OAuthFailure(OAuthFailureKind.server);
+            },
+            logout: () {
+              logoutCalls++;
+              return pending.future;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t('logout.logout')));
+      await tester.pump();
+      expect(logoutCalls, 1);
+      expect(
+        tester.widget<TextButton>(find.byType(TextButton)).onPressed,
+        isNull,
+      );
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+      pending.completeError(const OAuthFailure(OAuthFailureKind.cancelled));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(t('auth.administration.errors.cancelled')),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<TextButton>(find.byType(TextButton)).onPressed,
+        isNotNull,
+      );
+    },
+  );
+
   testWidgets('browser sign-in layout and cancellation are retryable', (
     tester,
   ) async {

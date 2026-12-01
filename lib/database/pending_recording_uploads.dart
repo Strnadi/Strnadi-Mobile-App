@@ -22,12 +22,17 @@ class PendingRecordingUploads {
   final Future<void> Function(int) schedule;
   final void Function(Object, StackTrace) onError;
   bool _running = false;
+  bool _retryRequested = false;
   bool _disposed = false;
 
   void dispose() => _disposed = true;
 
-  Future<void> retry() async {
-    if (_running || _disposed) return;
+  Future<void> retry({bool afterScopeChange = false}) async {
+    if (_disposed) return;
+    if (_running) {
+      if (afterScopeChange) _retryRequested = true;
+      return;
+    }
     _running = true;
     try {
       final capturedEnvironment = environment();
@@ -62,6 +67,10 @@ class PendingRecordingUploads {
       onError(error, stackTrace);
     } finally {
       _running = false;
+      if (_retryRequested) {
+        _retryRequested = false;
+        await retry();
+      }
     }
   }
 }

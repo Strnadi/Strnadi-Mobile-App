@@ -480,6 +480,9 @@
     "no_nickname": "Uzivatel nema prezdivku"
   },
   "map": {
+    "spectrogram": {
+      "unavailable": "Pro tento úsek není spektrogram k dispozici."
+    },
     "clusterPicker": {
       "title": "Nahrávky",
       "recording": "Nahrávka",

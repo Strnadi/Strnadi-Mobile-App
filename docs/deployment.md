@@ -100,6 +100,8 @@ The App Store Connect key must be a Team key, not an Individual key, because aut
 - `IOS_DISTRIBUTION_CERTIFICATE_PASSWORD`: Password for the `.p12` file. Leave this secret unset if the `.p12` was exported with an empty password.
 - `IOS_APPSTORE_PROVISIONING_PROFILE_BASE64`: Base64-encoded App Store provisioning profile for `com.delta.strnadi`.
 
+The manual-signing lane uses the same distribution identity for Runner and its Live Activity. The Team API key needs access to Certificates, Identifiers & Profiles to register `com.delta.strnadi.RecordingActivity` if missing and obtain its App Store profile. The archive and IPA export each use the profile for the corresponding bundle ID.
+
 The `.p8` App Store Connect key cannot be converted into a `.p12`. The `.p12` must come from an Apple Distribution certificate whose private key is available in Keychain Access, or from another secure certificate store already used by the team.
 
 ## CI Caching

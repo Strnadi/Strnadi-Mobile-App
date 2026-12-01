@@ -6,6 +6,7 @@ import 'package:strnadi/components/liquid_glass.dart';
 import 'package:strnadi/database/Models/recording.dart';
 import 'package:strnadi/database/Models/userData.dart';
 import 'package:strnadi/localization/localization.dart';
+import 'package:strnadi/dialects/dialect_time_resolver.dart';
 import 'package:strnadi/map/data/recording_parser.dart' show Part;
 import 'package:strnadi/map/recording_detail/recording_audio_player.dart';
 import 'package:strnadi/map/recording_detail/recording_detail_controller.dart';
@@ -15,7 +16,7 @@ import 'package:strnadi/map/recording_detail/recording_download_card.dart';
 import 'package:strnadi/map/recording_detail/recording_location_preview.dart';
 import 'package:strnadi/map/recording_detail/recording_metadata.dart';
 import 'package:strnadi/map/recording_detail/recording_playback_controls.dart';
-import 'package:strnadi/map/recording_detail/representative_spectrogram.dart';
+import 'package:strnadi/map/recording_detail/filtered_spectrogram.dart';
 import 'package:strnadi/navigation/scaffold_with_bottom_bar.dart';
 import 'package:strnadi/song_analysis/server_song_review.dart';
 
@@ -45,6 +46,11 @@ class _RecordingFromMapState extends State<RecordingFromMap> {
   void _createController() {
     _controller = RecordingDetailController(
       recording: widget.recording,
+      mapPartTimes: [
+        for (final part in widget.parts)
+          if (part.start != null && part.end != null)
+            DialectTimeSegment(start: part.start!, end: part.end!),
+      ],
       repository: widget.repository,
       audio: widget.audioFactory?.call() ?? JustAudioRecordingPlayer(),
     );
@@ -186,15 +192,14 @@ class _RecordingFromMapState extends State<RecordingFromMap> {
                               _handleAction(detail.togglePlay()),
                           onSeek: detail.seekRelative,
                         ),
-                      if (serverParts.isNotEmpty &&
-                          detail.loaded &&
-                          !detail.dialectsLoading)
-                        RepresentativeSpectrogram(
-                          key: ValueKey((recording.BEId, recording.env)),
-                          environment: recording.env,
-                          parts: serverParts,
-                          interval: detail.representativeInterval,
-                        ),
+                      RecordingDialectsSection(
+                        key: ValueKey((recording.BEId, recording.env)),
+                        environment: recording.env,
+                        loading: detail.dialectsLoading,
+                        error: detail.dialectsError,
+                        entries: detail.dialectEntries,
+                        parts: serverParts,
+                      ),
                       for (final (index, part) in serverParts.indexed)
                         ServerSongReview(
                           key: ValueKey(('analysis', part.id)),
@@ -205,11 +210,6 @@ class _RecordingFromMapState extends State<RecordingFromMap> {
                       RecordingMetadata(
                         recording: recording,
                         user: widget.user,
-                        dialects: RecordingDialectsSection(
-                          loading: detail.dialectsLoading,
-                          error: detail.dialectsError,
-                          entries: detail.dialectEntries,
-                        ),
                       ),
                     ],
                   ),
