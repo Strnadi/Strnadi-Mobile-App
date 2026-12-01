@@ -124,7 +124,9 @@ class _BlogExplorerContentState extends State<BlogExplorerContent> {
     }
     add(languageOnly);
     add('en-US');
+    add('en');
     add('cs-CZ');
+    add('cs');
 
     return candidates;
   }
@@ -139,13 +141,16 @@ class _BlogExplorerContentState extends State<BlogExplorerContent> {
     return value.isNotEmpty || allowEmpty ? value : null;
   }
 
+  dynamic _translations(Map<dynamic, dynamic> item) =>
+      item['translations'] ?? item['articleTranslations'] ?? item['translation'];
+
   String? _findTranslationValue(
     Map<dynamic, dynamic> article,
     String fieldName,
     Iterable<String> languageCandidates, {
     required bool allowEmpty,
   }) {
-    final dynamic rawTranslations = article['translations'];
+    final dynamic rawTranslations = _translations(article);
     if (rawTranslations is! Iterable) return null;
 
     for (final String candidate in languageCandidates) {
@@ -170,7 +175,7 @@ class _BlogExplorerContentState extends State<BlogExplorerContent> {
     Map<dynamic, dynamic> article,
     String fieldName,
   ) {
-    final dynamic rawTranslations = article['translations'];
+    final dynamic rawTranslations = _translations(article);
     if (rawTranslations is! Iterable) return null;
 
     for (final dynamic rawTranslation in rawTranslations) {
@@ -251,8 +256,20 @@ class _BlogExplorerContentState extends State<BlogExplorerContent> {
       categories.add(
         _ArticleCategory(
           id: id,
-          label: _toStringValue(raw['label']),
-          name: _toStringValue(raw['name']),
+          label: _localizedArticleValue(
+            raw,
+            languageTag,
+            fallbackField: 'label',
+            translationField: 'descriptionValue',
+            allowEmpty: true,
+          ),
+          name: _localizedArticleValue(
+            raw,
+            languageTag,
+            fallbackField: 'name',
+            translationField: 'nameValue',
+            allowEmpty: false,
+          ),
           articles: _parseArticles(raw['articles'], languageTag),
         ),
       );

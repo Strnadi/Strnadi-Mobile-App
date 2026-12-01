@@ -1,6 +1,8 @@
 import 'dart:collection';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +11,7 @@ import 'package:strnadi/api/controllers/articles_controller.dart';
 import 'package:strnadi/api/controllers/dialects_controller.dart';
 import 'package:strnadi/api/controllers/health_controller.dart';
 import 'package:strnadi/api/dio_client.dart';
+import 'package:strnadi/articles/blog_explorer_content.dart';
 import 'package:strnadi/config/config.dart';
 
 void main() {
@@ -43,6 +46,65 @@ void main() {
     dio.httpClientAdapter = originalAdapter;
     adapter.verifyExhausted();
   });
+
+  for (final language in LanguagePreference.values) {
+    testWidgets('article list uses the selected language ($language)', (
+      tester,
+    ) async {
+      await Config.setLanguagePreference(language);
+      List<Map<String, String>> translations(
+        String name,
+        String description,
+      ) => [
+        for (final code in ['cs', 'en', 'de'])
+          {
+            'languageCode': code,
+            'nameValue': '$name $code',
+            'descriptionValue': description.isEmpty ? '' : '$description $code',
+          },
+      ];
+
+      adapter.enqueue(
+        200,
+        body: jsonEncode([
+          {
+            'id': 1,
+            'label': 'Default category',
+            'translations': translations('category', 'heading'),
+            'articles': [
+              {
+                'id': 3,
+                'name': 'Default title',
+                'translations': translations('title', 'summary'),
+              },
+            ],
+          },
+        ]),
+      );
+      adapter.enqueue(
+        200,
+        body: jsonEncode([
+          {
+            'id': 8,
+            'name': 'Default privacy title',
+            'description': 'Default privacy description',
+            'articleTranslations': translations('privacy', ''),
+          },
+        ]),
+      );
+
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: BlogExplorerContent())),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('privacy ${language.name}'), findsOneWidget);
+      expect(find.text('Default privacy description'), findsNothing);
+      await tester.tap(find.text('heading ${language.name}'));
+      await tester.pumpAndSettle();
+      expect(find.text('title ${language.name}'), findsOneWidget);
+      expect(find.text('summary ${language.name}'), findsOneWidget);
+    });
+  }
 
   group('ArticlesController', () {
     test('builds article, category, and markdown requests', () async {
