@@ -180,6 +180,8 @@ void main() {
   setUp(() async {
     AppAdministration.detachNotificationsForTesting = () async {};
     AppAdministration.syncNotificationsForTesting = () async {};
+    AppAdministration.refreshPaletteForTesting = () async {};
+    AppAdministration.onProjectActivated = null;
     values.clear();
     projectLogs.records.clear();
     AppLogger.configure(telemetrySink: projectLogs);
@@ -227,6 +229,8 @@ void main() {
     await AppAdministration.close();
     AppAdministration.detachNotificationsForTesting = null;
     AppAdministration.syncNotificationsForTesting = null;
+    AppAdministration.refreshPaletteForTesting = null;
+    AppAdministration.onProjectActivated = null;
     AppLogger.configure();
     ApiDioClient.instance.httpClientAdapter = original;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -1023,6 +1027,117 @@ void main() {
       expect(await activatedAuthSessions.capture(), isNull);
     },
   );
+
+  for (final rollback in [false, true]) {
+    test(
+      'activation effects run only for committed projects: rollback=$rollback',
+      () async {
+        await AppAdministration.signIn();
+        (session.transport as Transport).projects = [otherProject.toJson()];
+        final effects = <String>[];
+        AppAdministration.onProjectActivated = () async {
+          expect(Config.activeProject!.id, otherId);
+          expect(await AppAdministration.token(), isNotEmpty);
+          effects.add('uploads');
+        };
+        AppAdministration.refreshPaletteForTesting = () async {
+          effects.add('palette:${Config.host}');
+        };
+        failActivationOnce = rollback;
+        if (rollback) {
+          await expectLater(
+            AppAdministration.switchProject(otherProject),
+            throwsA(isA<PlatformException>()),
+          );
+        } else {
+          await AppAdministration.switchProject(otherProject);
+        }
+        expect(
+          effects,
+          rollback ? isEmpty : ['uploads', 'palette:https://other.example'],
+        );
+      },
+    );
+  }
+
+  test(
+    'upload recovery failure cannot prevent palette refresh or roll back',
+    () async {
+      await AppAdministration.signIn();
+      (session.transport as Transport).projects = [otherProject.toJson()];
+      var refreshed = false;
+      AppAdministration.onProjectActivated = () async {
+        throw StateError('scheduler');
+      };
+      AppAdministration.refreshPaletteForTesting = () async {
+        refreshed = true;
+      };
+      await AppAdministration.switchProject(otherProject);
+      expect(refreshed, isTrue);
+      expect(Config.activeProject!.id, otherId);
+    },
+  );
+
+  test(
+    'logout during activation recovery skips the following palette effect',
+    () async {
+      await AppAdministration.signIn();
+      (session.transport as Transport).projects = [otherProject.toJson()];
+      var refreshed = false;
+      AppAdministration.onProjectActivated = () async {
+        await AppAdministration.close();
+        await activatedAuthSessions.invalidate();
+      };
+      AppAdministration.refreshPaletteForTesting = () async {
+        refreshed = true;
+      };
+      await expectLater(
+        AppAdministration.switchProject(otherProject),
+        throwsA(isA<OAuthFailure>()),
+      );
+      expect(refreshed, isFalse);
+      expect(await activatedAuthSessions.capture(), isNull);
+    },
+  );
+
+  for (final cancelled in [false, true]) {
+    test(
+      'failed-login logout clears local state before browser completion: cancelled=$cancelled',
+      () async {
+        final config = session.configuration;
+        session = AdministrationSession(
+          configuration: config,
+          transport: Transport(config),
+          store: const SecureStorageAuthSessionKeyValueStore(),
+          browser: (uri) async {
+            if (uri.queryParameters.containsKey('state')) {
+              return '${OAuthConfiguration.redirectUri}?code=fake&state=${uri.queryParameters['state']}';
+            }
+            expect(await activatedAuthSessions.capture(), isNull);
+            expect(values['role'], isNull);
+            expect(values['draft'], 'preserved');
+            if (cancelled) throw const OAuthFailure(OAuthFailureKind.cancelled);
+            return OAuthConfiguration.redirectUri;
+          },
+        );
+        AppAdministration.useSessionForTesting(session);
+        await AppAdministration.signIn();
+        values['role'] = 'admin';
+        values['draft'] = 'preserved';
+        if (cancelled) {
+          await expectLater(
+            AppAdministration.logoutAfterFailedLogin(),
+            throwsA(isA<OAuthFailure>()),
+          );
+        } else {
+          await AppAdministration.logoutAfterFailedLogin();
+        }
+        expect(await activatedAuthSessions.capture(), isNull);
+        expect(Config.activeProject, isNull);
+        expect(values['draft'], 'preserved');
+      },
+    );
+  }
 
   test('no projects fails closed without deleting the old session', () async {
     await AppAdministration.signIn();

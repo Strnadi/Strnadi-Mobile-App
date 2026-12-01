@@ -1,3 +1,4 @@
+import 'package:strnadi/auth/administration/app_administration.dart';
 /*
  * Copyright (C) 2025 Marian Pecqueur && Jan Drobílek
  * This program is free software: you can redistribute it and/or modify
@@ -286,10 +287,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       stackTrace: stackTrace,
     ),
   );
+  Future<void> _recoverProjectUploads() =>
+      _pendingUploads.retry(afterScopeChange: true);
+
   @override
   void initState() {
     super.initState();
     if (!widget.enableLifecycleSideEffects) return;
+    AppAdministration.onProjectActivated = _recoverProjectUploads;
     WidgetsBinding.instance.addObserver(this);
     Config.onHostEnvironmentChanged = refreshBadge;
     _uploadConnectivity = Connectivity().onConnectivityChanged.listen((_) {
@@ -322,6 +327,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     if (widget.enableLifecycleSideEffects) {
+      if (AppAdministration.onProjectActivated == _recoverProjectUploads) {
+        AppAdministration.onProjectActivated = null;
+      }
       _pendingUploads.dispose();
       unawaited(_uploadConnectivity?.cancel());
       WidgetsBinding.instance.removeObserver(this);

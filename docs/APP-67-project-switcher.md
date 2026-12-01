@@ -149,3 +149,16 @@ and rollback restores its role (including an absent role). Regular profile
 reads and edits also send the selected project ID. Device QA: switch into an
 admin project and open another user's recording directly from the map before
 visiting the profile page; repeat into a project without an elevated role.
+
+Successful project activation now notifies the app's pending-upload coordinator
+and refreshes the selected project's dialect palette before switch navigation.
+Rollback does not run these effects. A project change during an existing upload
+scan queues a fresh scan with the new scope; ordinary reconnect signals remain
+coalesced. Recovery errors are logged without undoing activation. Verify on a
+device that returning to a project reschedules reviewed recordings and loads
+its colors without restarting the app.
+
+Failed Administration login offers Log out alongside retry. It clears local
+authentication and profile state, invalidates the messaging token, then opens
+browser logout. Browser cancellation leaves local credentials cleared and the
+action retryable. Offline recordings are preserved.

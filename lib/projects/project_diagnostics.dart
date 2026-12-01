@@ -11,6 +11,8 @@ enum ProjectOperation {
   switchProject,
   syncNotifications,
   loadProfile,
+  retryPendingUploads,
+  refreshPalette,
   restore,
   signIn,
   authorizeProject,

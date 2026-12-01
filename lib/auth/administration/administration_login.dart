@@ -1,3 +1,4 @@
+import 'package:strnadi/auth/authorizator.dart';
 import 'package:strnadi/projects/project_selector.dart';
 import 'package:strnadi/projects/available_project.dart';
 import 'package:flutter/material.dart';
@@ -7,8 +8,9 @@ import 'app_administration.dart';
 import 'pkce_attempt.dart';
 
 class AdministrationLogin extends StatefulWidget {
-  const AdministrationLogin({super.key, this.signIn});
+  const AdministrationLogin({super.key, this.signIn, this.logout});
   final Future<void> Function()? signIn;
+  final Future<void> Function()? logout;
   @override
   State<AdministrationLogin> createState() => _AdministrationLoginState();
 }
@@ -101,6 +103,29 @@ class _AdministrationLoginState extends State<AdministrationLogin> {
     }
   }
 
+  Future<void> _logout() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await (widget.logout ?? AppAdministration.logoutAfterFailedLogin)();
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const Authorizator()),
+        (_) => false,
+      );
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _error = error is OAuthFailure
+              ? error.translationKey
+              : 'auth.administration.errors.server',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Colors.white,
@@ -129,6 +154,11 @@ class _AdministrationLoginState extends State<AdministrationLogin> {
                 ),
                 onPressed: _busy ? null : _signIn,
                 child: Text(t('auth.administration.continue')),
+              ),
+            if (_error != null)
+              TextButton(
+                onPressed: _busy ? null : _logout,
+                child: Text(t('logout.logout')),
               ),
             if (_busy)
               const Padding(
